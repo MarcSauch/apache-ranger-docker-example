@@ -10,12 +10,20 @@ This project builds Ranger from source, assembles runtime tarballs, and runs the
 - Ranger KMS
 - MySQL (demo metadata database)
 
+It also includes example configuration for:
+
+- Trino using Ranger for authorization
+- DataHub ingesting metadata from Trino
+
 ## Project Layout
 
 - dockerfile: multi-stage image build for Ranger
 - entrypoint.sh: service-aware startup logic and demo config injection
 - docker-compose.yml: full multi-service demo stack
 - demo-config: minimal config files copied into service conf directories at startup
+- examples/trino: example Trino Ranger plugin configuration
+- examples/datahub: example DataHub ingestion recipe for Trino
+- examples/ranger-policies: example Ranger policies for Trino
 
 ## Requirements
 
@@ -132,3 +140,43 @@ Check individual logs:
 - Inspect effective compose config:
 
   docker compose config
+
+## Trino Example Config
+
+Example Trino-side Ranger plugin configuration is provided in [examples/trino](examples/trino).
+
+Files included:
+
+- [examples/trino/access-control.properties](examples/trino/access-control.properties)
+- [examples/trino/ranger-trino-security.xml](examples/trino/ranger-trino-security.xml)
+- [examples/trino/ranger-trino-audit.xml](examples/trino/ranger-trino-audit.xml)
+- [examples/trino/ranger-policymgr-ssl.xml](examples/trino/ranger-policymgr-ssl.xml)
+- [examples/trino/core-site.xml](examples/trino/core-site.xml)
+
+These examples assume:
+
+- Ranger Admin is reachable at `http://ranger-admin:6080`
+- the Ranger service name for Trino is `trino-dev`
+
+You still need to:
+
+- mount these files into your Trino coordinator
+- create a matching Trino service in Ranger Admin
+- create policies in Ranger for catalogs, schemas, tables, columns, and query execution
+
+Example policy templates are provided in [examples/ranger-policies/trino-policy-examples.yaml](examples/ranger-policies/trino-policy-examples.yaml).
+
+## DataHub Example Config
+
+Example DataHub ingestion configuration for Trino is provided in [examples/datahub/trino-to-datahub.yml](examples/datahub/trino-to-datahub.yml).
+
+This recipe shows how to:
+
+- connect DataHub ingestion to a Trino coordinator
+- ingest schemas, tables, views, and lineage
+- map a Trino catalog to a connector platform
+
+Important distinction:
+
+- Ranger controls authorization for Trino
+- DataHub ingests metadata and lineage from Trino

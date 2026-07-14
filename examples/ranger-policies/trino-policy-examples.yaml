@@ -1,0 +1,180 @@
+service: trino-dev
+users:
+  admin_user: admin
+  analyst_user: analyst
+  etl_user: etl
+  readonly_group: analysts
+
+policies:
+  - name: trino-query-execute
+    purpose: Required so users can submit queries at all.
+    resources:
+      Query ID: "*"
+    allow:
+      users:
+        - admin
+        - analyst
+        - etl
+      permissions:
+        - execute
+
+  - name: trino-self-impersonation-admin
+    purpose: Required so the admin user can impersonate itself.
+    resources:
+      Trino User: admin
+    allow:
+      users:
+        - admin
+      permissions:
+        - impersonate
+
+  - name: trino-self-impersonation-analyst
+    purpose: Required so the analyst user can impersonate itself.
+    resources:
+      Trino User: analyst
+    allow:
+      users:
+        - analyst
+      permissions:
+        - impersonate
+
+  - name: trino-self-impersonation-etl
+    purpose: Required so the ETL user can impersonate itself.
+    resources:
+      Trino User: etl
+    allow:
+      users:
+        - etl
+      permissions:
+        - impersonate
+
+  - name: trino-read-hive-default
+    purpose: Allow analysts to read common demo data from the hive catalog.
+    resources:
+      Catalog: hive
+      Schema: default
+      Table: "*"
+      Column: "*"
+    allow:
+      users:
+        - analyst
+      groups:
+        - analysts
+      permissions:
+        - select
+
+  - name: trino-read-hive-sales
+    purpose: Allow analysts to read tables in the sales schema.
+    resources:
+      Catalog: hive
+      Schema: sales
+      Table: "*"
+      Column: "*"
+    allow:
+      users:
+        - analyst
+      groups:
+        - analysts
+      permissions:
+        - select
+
+  - name: trino-etl-write-sales
+    purpose: Allow ETL jobs to create and modify tables in the sales schema.
+    resources:
+      Catalog: hive
+      Schema: sales
+      Table: "*"
+      Column: "*"
+    allow:
+      users:
+        - etl
+      permissions:
+        - select
+        - insert
+        - update
+        - delete
+        - create
+        - drop
+        - alter
+
+  - name: trino-admin-full-hive
+    purpose: Broad admin access for demo and troubleshooting.
+    resources:
+      Catalog: hive
+      Schema: "*"
+      Table: "*"
+      Column: "*"
+    allow:
+      users:
+        - admin
+      permissions:
+        - select
+        - insert
+        - update
+        - delete
+        - create
+        - drop
+        - alter
+
+  - name: trino-system-info-read
+    purpose: Optional policy for reading metrics and system information.
+    resources:
+      System Information: "*"
+    allow:
+      users:
+        - admin
+      permissions:
+        - read_sysinfo
+
+  - name: trino-system-info-write
+    purpose: Optional policy for admin operations that modify system state.
+    resources:
+      System Information: "*"
+    allow:
+      users:
+        - admin
+      permissions:
+        - write_sysinfo
+
+  - name: trino-kill-query
+    purpose: Allow an admin to execute the kill_query procedure.
+    resources:
+      Catalog: system
+      Schema: runtime
+      Procedure: kill_query
+    allow:
+      users:
+        - admin
+      permissions:
+        - execute
+
+  - name: trino-row-filter-orders
+    purpose: Example row filter for analysts so they only see US orders.
+    resources:
+      Catalog: hive
+      Schema: sales
+      Table: orders
+    row_filter:
+      expression: country = 'US'
+    apply_to:
+      users:
+        - analyst
+
+  - name: trino-mask-customer-email
+    purpose: Example column masking for personally identifiable information.
+    resources:
+      Catalog: hive
+      Schema: sales
+      Table: customers
+      Column: email
+    data_mask:
+      type: mask_show_last_4
+    apply_to:
+      users:
+        - analyst
+
+notes:
+  - Replace demo users, groups, catalogs, schemas, and table names with your real values.
+  - In Ranger UI, create these against the Trino service named trino-dev.
+  - Start with the query execution and self-impersonation policies first.
+  - Then add catalog, schema, table, row filter, and masking policies incrementally.
