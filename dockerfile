@@ -1,9 +1,9 @@
-FROM fedora:42 AS builder
+FROM fedora:41 AS builder
 
 
-ARG RANGER_VERSION=2.6.0
+ARG RANGER_VERSION=release-ranger-2.8.0
 ARG MYSQL_CONNECTOR_VERSION=8.4.0
-ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk
+ENV JAVA_HOME=/usr/lib/jvm/java-11-openjdk
 
 
 RUN dnf -y update && \
@@ -23,31 +23,45 @@ RUN dnf -y update && \
         python3 \
         nodejs \
         npm \
-        java-21-openjdk-devel \
         maven \
         openssl \
         krb5-devel \
+        java-11-openjdk-devel \
         cyrus-sasl-devel \
         openldap-devel \
         libXi-devel \
-        && dnf clean all
+        && dnf clean all 
+
+ENV PATH="$JAVA_HOME/bin:$PATH"
 
 
 WORKDIR /build
 RUN git clone \
     --depth 1 \
-    https://github.com/apache/ranger.git
-
+    https://github.com/apache/ranger.git \
+    --branch ${RANGER_VERSION} \
+    --single-branch
 
 WORKDIR /build/ranger
 
-RUN mvn \
-        clean package \
-        -DskipTests
+# RUN mvn \
+#         clean package \
+#         -DskipTests \
+#         -T 2C \
+#         -DskipTests
+RUN retries=10; \
+    until mvn clean package -DskipTests -T 1C -DskipTests; do \
+        retries=$((retries - 1)); \
+        if [ "$retries" -le 0 ]; then \
+            echo "Maven build failed after 10 attempts"; \
+            exit 1; \
+        fi; \
+        echo "Build failed, retrying in 5 seconds... ($retries retries remaining)"; \
+        sleep 5; \
+    done
 
 
-
-FROM registry.access.redhat.com/ubi9/openjdk-17-runtime AS ranger-base
+FROM registry.access.redhat.com/ubi8/openjdk-8:1.23 AS ranger-base
 
 USER root
 
@@ -55,7 +69,6 @@ LABEL org.opencontainers.image.title="Apache Ranger"
 
 ENV RANGER_HOME=/opt/ranger
 
-ENV JAVA_HOME=/usr/lib/jvm/jre-17
 
 WORKDIR /opt
 
@@ -81,31 +94,25 @@ RUN groupadd -g 10001 ranger && \
 
 COPY --from=builder \
     /build/ranger/target \
-    /opt/ranger
+    /temp/ranger
 
-RUN mkdir -p /opt/ranger/dist && \
-    cd /opt/ranger/dist && \
-    for f in /opt/ranger/*.tar.gz; do \
+RUN mkdir -p /opt/ranger && \
+    cd /opt/ranger && \
+    for f in /temp/ranger/*.tar.gz; do \
         tar xf "$f"; \
-    done
+    done \
+    && cp -r /temp/ranger/*.tar.gz /opt/ranger/
 
-RUN curl -fsSL -o /tmp/mysql-connector-j.jar \
-            "https://repo1.maven.org/maven2/com/mysql/mysql-connector-j/${MYSQL_CONNECTOR_VERSION}/mysql-connector-j-${MYSQL_CONNECTOR_VERSION}.jar" \
-        && for d in /opt/ranger/dist/ranger-*-admin/ews/webapp/WEB-INF/lib; do \
-                 if [ -d "$d" ]; then \
-                     cp /tmp/mysql-connector-j.jar "$d/"; \
-                 fi; \
-             done \
-        && rm -f /tmp/mysql-connector-j.jar
 
-RUN mkdir -p /var/run/ranger && \
-    for d in /opt/ranger/dist/ranger-*-admin/ews /opt/ranger/dist/ranger-*-kms/ews; do \
-        if [ -d "$d" ]; then \
-            mkdir -p "$d/logs"; \
-        fi; \
-    done
 
-RUN mkdir -p /var/run/ranger_kms /var/log/ranger/tagsync
+# RUN mkdir -p /var/run/ranger && \
+#     for d in /opt/ranger/dist/ranger-*-admin/ews /opt/ranger/dist/ranger-*-kms/ews; do \
+#         if [ -d "$d" ]; then \
+#             mkdir -p "$d/logs"; \
+#         fi; \
+#     done
+
+# RUN mkdir -p /var/run/ranger_kms /var/log/ranger/tagsync
 
 RUN chown -R ranger:ranger /opt/ranger
 RUN chown -R ranger:ranger /var/run/ranger

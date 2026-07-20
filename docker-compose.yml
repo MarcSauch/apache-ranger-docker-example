@@ -55,37 +55,37 @@ services:
       - ./demo-config:/demo-config:ro
     restart: unless-stopped
 
-  ranger-tagsync:
-    image: ranger
-    container_name: ranger-tagsync
-    depends_on:
-      - ranger-admin
-    environment:
-      RANGER_SERVICE: tagsync
-      JAVA_OPTS: "-Dcom.sun.xml.bind.v2.bytecode.ClassTailor.noOptimize=true --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED --add-opens=java.rmi/sun.rmi.transport=ALL-UNNAMED"
-    volumes:
-      - ranger-tagsync-data:/opt/ranger
-      - ./demo-config:/demo-config:ro
-    restart: unless-stopped
+  # ranger-tagsync:
+  #   image: ranger
+  #   container_name: ranger-tagsync
+  #   depends_on:
+  #     - ranger-admin
+  #   environment:
+  #     RANGER_SERVICE: tagsync
+  #     JAVA_OPTS: "-Dcom.sun.xml.bind.v2.bytecode.ClassTailor.noOptimize=true --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED --add-opens=java.rmi/sun.rmi.transport=ALL-UNNAMED"
+  #   volumes:
+  #     - ranger-tagsync-data:/opt/ranger
+  #     - ./demo-config:/demo-config:ro
+  #   restart: unless-stopped
 
-  ranger-kms:
-    image: ranger
-    container_name: ranger-kms
-    depends_on:
-      - ranger-admin
-    environment:
-      RANGER_SERVICE: kms
-      JAVA_OPTS: "-Dcom.sun.xml.bind.v2.bytecode.ClassTailor.noOptimize=true --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED --add-opens=java.rmi/sun.rmi.transport=ALL-UNNAMED"
-    ports:
-      - "9292:9292"
-    volumes:
-      - ranger-kms-data:/opt/ranger
-      - ./demo-config:/demo-config:ro
-    restart: unless-stopped
+  # ranger-kms:
+  #   image: ranger
+  #   container_name: ranger-kms
+  #   depends_on:
+  #     - ranger-admin
+  #   environment:
+  #     RANGER_SERVICE: kms
+  #     JAVA_OPTS: "-Dcom.sun.xml.bind.v2.bytecode.ClassTailor.noOptimize=true --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED --add-opens=java.rmi/sun.rmi.transport=ALL-UNNAMED"
+  #   ports:
+  #     - "9292:9292"
+  #   volumes:
+  #     - ranger-kms-data:/opt/ranger
+  #     - ./demo-config:/demo-config:ro
+  #   restart: unless-stopped
 
 volumes:
   ranger-db-data:
   ranger-admin-data:
   ranger-usersync-data:
-  ranger-tagsync-data:
-  ranger-kms-data:
+  # ranger-tagsync-data:
+  # ranger-kms-data:
