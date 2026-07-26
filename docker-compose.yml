@@ -1,91 +1,66 @@
 services:
-  ranger-db:
-    image: mysql:8.4
-    container_name: ranger-db
-    environment:
-      MYSQL_DATABASE: ranger
-      MYSQL_USER: ranger
-      MYSQL_PASSWORD: rangerpass
-      MYSQL_ROOT_PASSWORD: rootpass
+  ranger-solr:
+    image: apache/ranger-solr:2.8.0
+    container_name: ranger-solr
+    hostname: ranger-solr.rangernw
     command:
-      - --mysql-native-password=ON
-    healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -prootpass --silent"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
+      - solr-precreate
+      - ranger_audits
+      - /opt/solr/server/solr/configsets/ranger_audits/
+    ports:
+      - "8983:8983"
     volumes:
-      - ranger-db-data:/var/lib/mysql
+      - ranger-solr-data:/var/solr
     restart: unless-stopped
+    networks:
+      - rangernw
+
+  ranger-db:
+    image: postgres:16
+    container_name: ranger-db
+    hostname: ranger-db.rangernw
+    environment:
+      POSTGRES_DB: ${RANGER_DB_NAME}
+      POSTGRES_USER: ${RANGER_DB_USER}
+      POSTGRES_PASSWORD: ${RANGER_DB_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${RANGER_DB_USER} -d ${RANGER_DB_NAME}"]
+      interval: 10s
+      timeout: 2s
+      retries: 30
+    volumes:
+      - ranger-db-data:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      - rangernw
 
   ranger-admin:
     build:
       context: .
-      dockerfile: dockerfile
-    image: ranger
+      dockerfile: Dockerfile
+      args:
+        RANGER_VERSION: "2.8.0"
+        RANGER_GIT_REF: "release-ranger-2.8.0"
+        RANGER_BASE_VERSION: "20260123-2-17"
     container_name: ranger-admin
+    hostname: ranger-admin.rangernw
     depends_on:
       ranger-db:
         condition: service_healthy
-    environment:
-      RANGER_SERVICE: admin
-      RANGER_DB_HOST: ranger-db
-      RANGER_DB_PORT: "3306"
-      RANGER_DB_NAME: ranger
-      RANGER_DB_USER: ranger
-      RANGER_DB_PASSWORD: rangerpass
-      JAVA_OPTS: "-Dcom.sun.xml.bind.v2.bytecode.ClassTailor.noOptimize=true --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED --add-opens=java.rmi/sun.rmi.transport=ALL-UNNAMED"
+      ranger-solr:
+        condition: service_started
+    volumes:
+      - ./ranger-admin-install-postgres.properties:/opt/ranger/admin/install.properties:ro
     ports:
       - "6080:6080"
-    volumes:
-      - ranger-admin-data:/opt/ranger
-      - ./demo-config:/demo-config:ro
     restart: unless-stopped
+    networks:
+      - rangernw
 
-  ranger-usersync:
-    image: ranger
-    container_name: ranger-usersync
-    depends_on:
-      - ranger-admin
-    environment:
-      RANGER_SERVICE: usersync
-      JAVA_OPTS: "-Dcom.sun.xml.bind.v2.bytecode.ClassTailor.noOptimize=true --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED --add-opens=java.rmi/sun.rmi.transport=ALL-UNNAMED"
-    volumes:
-      - ranger-usersync-data:/opt/ranger
-      - ./demo-config:/demo-config:ro
-    restart: unless-stopped
-
-  # ranger-tagsync:
-  #   image: ranger
-  #   container_name: ranger-tagsync
-  #   depends_on:
-  #     - ranger-admin
-  #   environment:
-  #     RANGER_SERVICE: tagsync
-  #     JAVA_OPTS: "-Dcom.sun.xml.bind.v2.bytecode.ClassTailor.noOptimize=true --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED --add-opens=java.rmi/sun.rmi.transport=ALL-UNNAMED"
-  #   volumes:
-  #     - ranger-tagsync-data:/opt/ranger
-  #     - ./demo-config:/demo-config:ro
-  #   restart: unless-stopped
-
-  # ranger-kms:
-  #   image: ranger
-  #   container_name: ranger-kms
-  #   depends_on:
-  #     - ranger-admin
-  #   environment:
-  #     RANGER_SERVICE: kms
-  #     JAVA_OPTS: "-Dcom.sun.xml.bind.v2.bytecode.ClassTailor.noOptimize=true --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED --add-opens=java.rmi/sun.rmi.transport=ALL-UNNAMED"
-  #   ports:
-  #     - "9292:9292"
-  #   volumes:
-  #     - ranger-kms-data:/opt/ranger
-  #     - ./demo-config:/demo-config:ro
-  #   restart: unless-stopped
+networks:
+  rangernw:
+    name: rangernw
 
 volumes:
+  ranger-solr-data:
   ranger-db-data:
-  ranger-admin-data:
-  ranger-usersync-data:
-  # ranger-tagsync-data:
-  # ranger-kms-data:
